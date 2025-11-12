@@ -1,0 +1,205 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.buildlog/
+.history
+.svn/
+migrate_working_dir/
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# Localizations generated files
+lib/l10n/*.dart
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# VS Code related
+.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+*.g.dart
+*.freezed.dart
+*.mocks.dart
+*.config.dart
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# iOS/XCode related
+**/ios/**/*.mode1v3
+**/ios/**/*.mode2v3
+**/ios/**/*.moved-aside
+**/ios/**/*.pbxuser
+**/ios/**/*.perspectivev3
+**/ios/**/*sync/
+**/ios/**/.sconsign.dblite
+**/ios/**/.tags*
+**/ios/**/.vagrant/
+**/ios/**/DerivedData/
+**/ios/**/Icon?
+**/ios/**/Pods/
+**/ios/**/.symlinks/
+**/ios/**/profile
+**/ios/**/xcuserdata
+**/ios/.generated/
+**/ios/Flutter/App.framework
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/app.flx
+**/ios/Flutter/app.zip
+**/ios/Flutter/flutter_assets/
+**/ios/ServiceDefinitions.json
+**/ios/Runner/GeneratedPluginRegistrant.*
+
+# macOS
+**/macos/Flutter/GeneratedPluginRegistrant.swift
+**/macos/Flutter/ephemeral
+
+# Coverage
+coverage/
+
+# Temporary files
+*.tmp
+*.temp
+.qodo/
+
+# Additional Flutter/Dart specific
+*.lock
+*.g.dart
+*.freezed.dart
+*.mocks.dart
+*.config.dart
+*.gr.dart
+*.chopper.dart
+*.inject.summary
+*.inject.dart
+*.gql.dart
+*.graphql.dart
+*.arb
+*.json
+*.yaml
+*.yml
+!pubspec.yaml
+!pubspec.lock
+!analysis_options.yaml
+!*.g.dart
+!*.freezed.dart
+!*.mocks.dart
+!*.config.dart
+!*.gr.dart
+!*.chopper.dart
+!*.inject.summary
+!*.inject.dart
+!*.gql.dart
+!*.graphql.dart
+!*.arb
+!*.json
+!*.yaml
+!*.yml
+
+# Generated files
+**/generated_plugin_registrant.dart
+**/generated_plugin_registrant.h
+**/generated_plugin_registrant.m
+**/generated_plugin_registrant.swift
+
+# Local configuration
+local.properties
+key.properties
+google-services.json
+GoogleService-Info.plist
+
+# FVM (Flutter Version Management)
+.fvm/
+
+# Fastlane
+**/fastlane/report.xml
+**/fastlane/Preview.html
+**/fastlane/screenshots
+**/fastlane/test_output
+
+# Android
+**/android/**/gradle-wrapper.jar
+**/android/.gradle
+**/android/captures/
+**/android/gradlew
+**/android/gradlew.bat
+**/android/local.properties
+**/android/**/GeneratedPluginRegistrant.java
+**/android/**/GeneratedPluginRegistrant.h
+**/android/**/GeneratedPluginRegistrant.m
+**/android/**/GeneratedPluginRegistrant.swift
+
+# Additional IDE and editor files
+*.sublime-project
+*.sublime-workspace
+.project
+.settings/
+.classpath
+
+# Logs and databases
+*.log
+*.sqlite
+*.sqlite3
+*.db
+
+# Crashlytics plugin (if using)
+crashlytics.properties
+crashlytics-build.properties
+
+# Firebase
+firebase_options.dart
+firebase_app_id_file.json
+
+# Test coverage
+coverage/
+test_coverage/
+
+# Build outputs
+build/
+dist/
+out/
+
+# Package manager files
+yarn.lock
+package-lock.json
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# OS generated files
+.DS_Store?
+ehthumbs.db
+Icon?
+Thumbs.db
