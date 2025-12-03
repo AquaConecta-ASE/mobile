@@ -24,17 +24,35 @@ class DeviceApiService {
   /// - [SessionExpiredException] when the authentication token is invalid (401/403)
   /// - [Exception] for other network or data access errors
   Future<List<Event>> getEventsByDeviceId(String token, int deviceId) async {
+    final url = '$_baseUrl/$deviceId/events';
+
+    print('🔍 DeviceApiService.getEventsByDeviceId()');
+    print('   URL: $url');
+    print('   Device/Sensor ID: $deviceId');
+
     final response = await http.get(
-      Uri.parse('$_baseUrl/$deviceId/events'),
+      Uri.parse(url),
       headers: {
         'Authorization': 'Bearer $token',
         'Content-Type': 'application/json',
       },
     );
+
+    print('   Response status: ${response.statusCode}');
+
     if (response.statusCode == 200) {
       final List<dynamic> jsonList = jsonDecode(response.body);
+      print('   ✅ Events loaded: ${jsonList.length}');
+
+      // Log the structure of the first few events
+      for (var i = 0; i < jsonList.length && i < 3; i++) {
+        print('   Event $i keys: ${(jsonList[i] as Map<String, dynamic>).keys.toList()}');
+        print('   Event $i data: ${jsonList[i]}');
+      }
+
       return jsonList.map((json) => Event.fromJson(json)).toList();
     } else {
+      print('   ❌ Error ${response.statusCode}: ${response.reasonPhrase}');
       if (response.statusCode == 401 || response.statusCode == 403) {
         throw SessionExpiredException();
       }

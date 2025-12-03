@@ -1,100 +1,108 @@
 import 'package:flutter/material.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/app_colors.dart';
 
-/// Converts water quality values to standardized status categories.
-/// 
-/// This function maps various water quality descriptions to three
-/// standardized status categories: 'normal', 'alert', and 'critical'.
-/// Used for consistent status display across the application.
-/// 
+/// Maps a water quality string to a standardized status
+///
+/// This function converts various quality strings (acceptable, alert, critical)
+/// to a standardized status format for consistent display.
+///
 /// Parameters:
-/// - [context]: The BuildContext used to access localization
-/// - [quality]: The water quality string from device data (localized or English)
-/// 
+/// - context: BuildContext for localization
+/// - quality: The quality value string from the event
+///
 /// Returns a standardized status string
 String getStatusFromQuality(BuildContext context, String quality) {
-  final localizations = AppLocalizations.of(context)!;
+  final loc = AppLocalizations.of(context)!;
+  final normalizedQuality = quality.trim().toLowerCase();
 
-  final q = quality.toLowerCase();
-  if (q == localizations.excellent.toLowerCase() || q == 'excellent') {
-    return 'normal';
-  } else if (q == localizations.good.toLowerCase() || q == 'good') {
-    return 'normal';
-  } else if (q == localizations.acceptable.toLowerCase() || q == 'acceptable') {
-    return 'normal';
-  } else if (q == localizations.bad.toLowerCase() || q == 'bad') {
-    return 'alert';
-  } else if (q == localizations.nonPotable.toLowerCase() || q == 'non-potable') {
-    return 'alert';
-  } else if (q == localizations.contaminated.toLowerCase() || q == 'contaminated' || q == 'contaminated water' || q == 'contaminated monitoring') {
-    return 'critical';
-  } else {
-    return 'normal';
+  if (normalizedQuality == 'acceptable' || normalizedQuality == loc.acceptable.toLowerCase()) {
+    return loc.acceptable;
+  } else if (normalizedQuality == 'alert' || normalizedQuality == 'warning' || normalizedQuality == loc.alert.toLowerCase()) {
+    return loc.alert;
+  } else if (normalizedQuality == 'critical' || normalizedQuality == 'danger' || normalizedQuality == loc.critical.toLowerCase()) {
+    return loc.critical;
+  } else if (normalizedQuality == 'without water' || normalizedQuality == loc.withoutWater.toLowerCase()) {
+    return loc.withoutWater;
   }
+
+  // Return original if no match found
+  return quality;
 }
 
-/// Converts status values to user-friendly display text.
-/// 
-/// This function maps internal status values to human-readable
-/// text for display in the user interface.
-/// 
+/// Returns the appropriate color for an event status
+///
+/// This function maps status strings to their corresponding colors
+/// for visual indicators in the UI.
+///
 /// Parameters:
-/// - [status]: The internal status value
-/// 
-/// Returns a user-friendly status text
-String getEventStatusColor(BuildContext context, String status) {
-  switch (status) {
-    case 'normal':
-      return AppLocalizations.of(context)!.normal;
-    case 'alert':
-      return AppLocalizations.of(context)!.alert;
-    case 'critical':
-      return AppLocalizations.of(context)!.critical;
-    default:
-      return AppLocalizations.of(context)!.unknown;
+/// - status: The status string (acceptable, alert, critical, etc.)
+///
+/// Returns a Color object for the status
+Color getEventStatusColor(String status) {
+  final normalizedStatus = status.trim().toLowerCase();
+
+  if (normalizedStatus.contains('acceptable') || normalizedStatus.contains('normal')) {
+    return AppColors.green;
+  } else if (normalizedStatus.contains('alert') || normalizedStatus.contains('warning')) {
+    return AppColors.orange;
+  } else if (normalizedStatus.contains('critical') || normalizedStatus.contains('danger')) {
+    return AppColors.red;
+  } else if (normalizedStatus.contains('without water')) {
+    return AppColors.mediumGray;
   }
+
+  // Default color
+  return AppColors.mediumGray;
 }
 
-/// Returns the background color for report status indicators.
-/// 
-/// This function provides appropriate background colors for status
-/// badges and indicators based on the severity level of the status.
-/// 
+/// Returns the background color for status badges in reports
+///
+/// This function provides lighter background colors for status badges
+/// to ensure good contrast with text.
+///
 /// Parameters:
-/// - [status]: The status value
-/// 
-/// Returns a Color object representing the background color for the status.
-Color getReportStatusColor(String status) {
-  switch (status) {
-    case 'normal':
-      return const Color(0xFFE8F5E9); // Light green
-    case 'alert':
-      return const Color(0xFFFFE0B2); // Light orange
-    case 'critical':
-      return const Color(0xFFFFEBEE); // Light red
-    default:
-      return Colors.grey.shade200;
+/// - status: The status string
+///
+/// Returns a Color object for the background
+Color getReportStatusBackgroundColor(String status) {
+  final normalizedStatus = status.trim().toLowerCase();
+
+  if (normalizedStatus.contains('acceptable') || normalizedStatus.contains('normal')) {
+    return AppColors.green.withOpacity(0.1);
+  } else if (normalizedStatus.contains('alert') || normalizedStatus.contains('warning')) {
+    return AppColors.orange.withOpacity(0.1);
+  } else if (normalizedStatus.contains('critical') || normalizedStatus.contains('danger')) {
+    return AppColors.red.withOpacity(0.1);
+  } else if (normalizedStatus.contains('without water')) {
+    return AppColors.mediumGray.withOpacity(0.1);
   }
+
+  return AppColors.mediumGray.withOpacity(0.1);
 }
 
-/// Returns the text color for report status indicators.
-/// 
-/// This function provides appropriate text colors for status
-/// badges and indicators that contrast well with the background colors.
-/// 
+/// Returns the text color for status in reports
+///
+/// This function provides the appropriate text color for status text
+/// to match the visual design system.
+///
 /// Parameters:
-/// - [status]: The status value
-/// 
-/// Returns a Color object representing the text color for the status.
+/// - status: The status string
+///
+/// Returns a Color object for the text
 Color getReportStatusTextColor(String status) {
-  switch (status) {
-    case 'normal':
-      return const Color(0xFF4CAF50); // Green
-    case 'alert':
-      return const Color(0xFFFF9800); // Orange
-    case 'critical':
-      return const Color(0xFFD32F2F); // Red
-    default:
-      return Colors.grey;
+  final normalizedStatus = status.trim().toLowerCase();
+
+  if (normalizedStatus.contains('acceptable') || normalizedStatus.contains('normal')) {
+    return AppColors.green;
+  } else if (normalizedStatus.contains('alert') || normalizedStatus.contains('warning')) {
+    return AppColors.orange;
+  } else if (normalizedStatus.contains('critical') || normalizedStatus.contains('danger')) {
+    return AppColors.red;
+  } else if (normalizedStatus.contains('without water')) {
+    return AppColors.mediumGray;
   }
+
+  return AppColors.darkBlue;
 }
+

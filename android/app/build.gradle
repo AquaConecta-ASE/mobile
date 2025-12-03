@@ -34,6 +34,11 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Placeholder required by AppAuth/FlutterAppAuth intent-filter in AndroidManifest
+        manifestPlaceholders = [
+            appAuthRedirectScheme: "com.example.mobileiot",
+            applicationName: "io.flutter.app.FlutterApplication"
+        ]
     }
 
     signingConfigs {
