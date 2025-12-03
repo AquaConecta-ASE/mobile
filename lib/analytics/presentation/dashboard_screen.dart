@@ -7,20 +7,13 @@ import '../../monitoring/domain/entities/event.dart';
 import '../../profiles/infrastructure/service/resident_api_service.dart';
 import '../../shared/helpers/secure_storage_service.dart';
 import '../../shared/widgets/app_colors.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:mobile_iot/monitoring/presentation/bloc/tank_events/tank_events_bloc.dart';
-import 'package:mobile_iot/monitoring/presentation/bloc/tank_events/tank_events_state.dart';
-import 'package:mobile_iot/monitoring/presentation/bloc/tank_events/tank_events_event.dart';
 import 'package:mobile_iot/analytics/domain/logic/get_ph_from_status.dart';
 import 'package:mobile_iot/shared/widgets/circular_progress_painter.dart';
 import 'package:mobile_iot/analytics/domain/entities/water_reading.dart';
-import '../../monitoring/application/device_use_case.dart';
 import '../../profiles/application/resident_use_case.dart';
 import '../../profiles/infrastructure/repositories/resident_repository_impl.dart';
-import '../../monitoring/infrastructure/repositories/device_repository_impl.dart';
 import '../../monitoring/infrastructure/service/device_api_service.dart';
 import '../../l10n/app_localizations.dart';
-import '../../shared/widgets/session_expired_screen.dart';
 import '../../../main.dart';
 import 'package:mobile_iot/monitoring/presentation/widgets/app_loading_state.dart';
 import 'package:mobile_iot/monitoring/domain/logic/get_event_status_color.dart';
@@ -69,6 +62,19 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// List of all events from all tanks for the dashboard
   List<Event> _allDashboardEvents = [];
 
+  /// Loading state for subscriptions
+  bool _isLoading = true;
+
+  /// Error message if loading fails
+  String? _errorMessage;
+
+  /// Calculated dashboard data
+  double _avgPercentage = 0.0;
+  String _worstStatus = '';
+  double _phLevel = 0.0;
+  int _waterQuantity = 0;
+  int _tanksWithoutWater = 0;
+
   @override
   void initState() {
     super.initState();
@@ -103,163 +109,113 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider<TankEventsBloc>(
-      create: (context) => TankEventsBloc(
-        deviceUseCase: DeviceUseCase(DeviceRepositoryImpl(DeviceApiService())),
-        secureStorage: SecureStorageService(),
-        residentApiService: ResidentApiService(),
-      )..add(const FetchTankEventsEvent()),
-      child: BlocConsumer<TankEventsBloc, TankEventsState>(
-        listener: (context, state) {
-          if (state is TankEventsSessionExpiredState) {
-            Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
-          }
-        },
-        builder: (context, state) {
-          if (state is TankEventsSessionExpiredState) {
-            return SessionExpiredScreen(
-              onLoginAgain: () {
-                Navigator.of(context).pushNamedAndRemoveUntil('/login', (route) => false);
-              },
-            );
-          }
-          switch (state.runtimeType) {
-            case TankEventsLoadingState:
-              return const Scaffold(
-                backgroundColor: AppColors.lightGray,
-                body: AppLoadingState(),
-              );
-            case TankEventsErrorState:
-              return Center(child: Text('${AppLocalizations.of(context)!.error}: ${(state as TankEventsErrorState).message}'));
-            case TankEventsLoadedState:
-              // Wait until subscriptions are loaded
-              if (subscriptions.isEmpty) {
-                return const Scaffold(
-                  backgroundColor: AppColors.lightGray,
-                  body: AppLoadingState(),
-                );
-              }
-              final events = _allDashboardEvents.isNotEmpty ? _allDashboardEvents : (state as TankEventsLoadedState).events;
-              final loc = AppLocalizations.of(context)!;
-              // Mapping: deviceId -> most recent event
-              final latestEventsByTank = getLatestEventsByTank(events);
-              latestEventsByTank.forEach((k, v) => print('  Tank $k: status=${v.qualityValue}, level=${v.levelValue}'));
-              // For each tank (subscription), find its most recent event or set Without Water
-              List<double> percentages = [];
-              List<String> statuses = [];
-              tanks = subscriptions.asMap().entries.map((entry) {
-                final index = entry.key;
-                final subscription = entry.value;
-                final tankNumber = index + 1;
-                final waterTankSize = (subscription['waterTankSize'] as num).toInt();
-                final deviceId = subscription['deviceId'].toString();
-                final event = latestEventsByTank[deviceId];
-                String status;
-                if (event != null) {
-                  status = event.qualityValue;
-                  final percent = double.tryParse(event.levelValue) ?? 0.0;
-                  percentages.add(percent);
-                } else {
-                  status = loc.withoutWater;
-                }
-                statuses.add(status);
-                return {
-                  'reading': WaterReading(
-                    time: '',
-                    quantity: '${waterTankSize}L',
-                    type: '${AppLocalizations.of(context)!.tank} $tankNumber',
-                  ),
-                  'deviceId': deviceId,
-                };
-              }).toList();
-              final avgPercentage = average(percentages);
-              final tanksWithoutWater = statuses.where((s) => s == loc.withoutWater).length;
-              final realStatuses = statuses.where((s) => s != loc.withoutWater).toList();
-              final worstStatus = realStatuses.isNotEmpty
-                  ? getWorstStatus(realStatuses, loc)
-                  : loc.withoutWater;
-              final phLevel = getPhFromStatus(context, worstStatus);
-              final waterQuantity = subscriptions.length;
+    // Show loading state
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: AppColors.lightGray,
+        body: AppLoadingState(),
+      );
+    }
 
-              // Animación
-              _animation = Tween<double>(
-                begin: 0.0,
-                end: avgPercentage / 100,
-              ).animate(CurvedAnimation(
-                parent: _animationController,
-                curve: Curves.easeInOut,
-              ));
-              _animationController.forward(from: 0.0);
-              return Scaffold(
-                backgroundColor: AppColors.lightGray,
-                body: SafeArea(
+    // Show error state
+    if (_errorMessage != null) {
+      return Scaffold(
+        backgroundColor: AppColors.lightGray,
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text('${AppLocalizations.of(context)!.error}: $_errorMessage'),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: _loadSubscriptions,
+                child: Text(AppLocalizations.of(context)!.refresh),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // Build dashboard with loaded data
+    print('🎨 Building dashboard UI with:');
+    print('   - Avg percentage: $_avgPercentage%');
+    print('   - Worst status: $_worstStatus');
+    print('   - pH level: $_phLevel');
+    print('   - Water quantity: $_waterQuantity');
+    print('   - Tanks without water: $_tanksWithoutWater');
+
+    // Animación
+    _animation = Tween<double>(
+      begin: 0.0,
+      end: _avgPercentage / 100,
+    ).animate(CurvedAnimation(
+      parent: _animationController,
+      curve: Curves.easeInOut,
+    ));
+    _animationController.forward(from: 0.0);
+
+    return Scaffold(
+      backgroundColor: AppColors.lightGray,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildHeader(),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _loadSubscriptions,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(20.0),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildHeader(),
-                      Expanded(
-                        child: RefreshIndicator(
-                          onRefresh: () async => context.read<TankEventsBloc>().add(const RefreshTankEventsEvent()),
-                          child: SingleChildScrollView(
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.all(20.0),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _buildCircularIndicator(avgPercentage),
-                                const SizedBox(height: 24),
-                                _buildDateSection(),
-                                const SizedBox(height: 24),
-                                _buildMetricsCard(
-                                  status: worstStatus,
-                                  waterQuantity: waterQuantity.toString(),
-                                  phLevel: phLevel,
-                                  tanksWithoutWater: tanksWithoutWater,
-                                ),
-                                const SizedBox(height: 32),
-                                _buildRecentActivitySection(),
-                              ],
-                            ),
-                          ),
-                        ),
+                      _buildCircularIndicator(_avgPercentage),
+                      const SizedBox(height: 24),
+                      _buildDateSection(),
+                      const SizedBox(height: 24),
+                      _buildMetricsCard(
+                        status: _worstStatus,
+                        waterQuantity: _waterQuantity.toString(),
+                        phLevel: _phLevel,
+                        tanksWithoutWater: _tanksWithoutWater,
                       ),
+                      const SizedBox(height: 32),
+                      _buildRecentActivitySection(),
                     ],
                   ),
                 ),
-                bottomNavigationBar: AppBottomNavigationBar(
-                  currentIndex: 1, // Dashboard tab is active
-                  onTap: (index) {
-                    switch (index) {
-                      case 0:
-                        Navigator.pushReplacementNamed(context, '/reports');
-                        break;
-                      case 1:
-                      // Already on dashboard
-                        break;
-                      case 2:
-                        Navigator.pushReplacementNamed(context, '/profile');
-                        break;
-                    }
-                  },
-                ),
-                floatingActionButton: FloatingActionButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (context) => const ReportCreationScreen()),
-                    );
-                  },
-                  backgroundColor: AppColors.primaryBlue,
-                  child: const Icon(Icons.add, color: Colors.white),
-                  tooltip: AppLocalizations.of(context)!.createReport,
-                ),
-              );
-            default:
-              return const Scaffold(
-                backgroundColor: AppColors.lightGray,
-                body: AppLoadingState(),
-              ); // Fallback to loading state
+              ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: AppBottomNavigationBar(
+        currentIndex: 1, // Dashboard tab is active
+        onTap: (index) {
+          switch (index) {
+            case 0:
+              Navigator.pushReplacementNamed(context, '/reports');
+              break;
+            case 1:
+            // Already on dashboard
+              break;
+            case 2:
+              Navigator.pushReplacementNamed(context, '/profile');
+              break;
           }
         },
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const ReportCreationScreen()),
+          );
+        },
+        backgroundColor: AppColors.primaryBlue,
+        child: const Icon(Icons.add, color: Colors.white),
+        tooltip: AppLocalizations.of(context)!.createReport,
       ),
     );
   }
@@ -281,23 +237,19 @@ class _DashboardScreenState extends State<DashboardScreen>
           Row(
             children: [
               // Refresh button
-              BlocBuilder<TankEventsBloc, TankEventsState>(
-                builder: (context, state) {
-                  return IconButton(
-                    onPressed: state is TankEventsLoadingState ? null : () => context.read<TankEventsBloc>().add(const RefreshTankEventsEvent()),
-                    icon: state is TankEventsLoadingState
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryBlue),
-                            ),
-                          )
-                        : const Icon(Icons.refresh, color: AppColors.primaryBlue),
-                    tooltip: AppLocalizations.of(context)!.refresh,
-                  );
-                },
+              IconButton(
+                onPressed: _isLoading ? null : () => _loadSubscriptions(),
+                icon: _isLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryBlue),
+                        ),
+                      )
+                    : const Icon(Icons.refresh, color: AppColors.primaryBlue),
+                tooltip: AppLocalizations.of(context)!.refresh,
               ),
               _buildLanguageDropdown(),
             ],
@@ -345,6 +297,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// 
   /// Returns a centered widget with the circular water level indicator.
   Widget _buildCircularIndicator(double currentPercentage) {
+    print('🎨 Building circular indicator with percentage: $currentPercentage%');
+    print('   Progress value (0-1): ${currentPercentage / 100}');
+
     return Center(
       child: SizedBox(
         width: 200,
@@ -711,41 +666,158 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// 
   /// Returns a Future that completes when the subscriptions are loaded.
   Future<void> _loadSubscriptions() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
     try {
+      print('🔄 Loading subscriptions...');
       final secureStorage = SecureStorageService();
       final token = await secureStorage.getToken();
-      if (token == null) return;
+      if (token == null) {
+        print('❌ No token found');
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'No authentication token found';
+        });
+        return;
+      }
 
       final residentUseCase = ResidentUseCase(ResidentRepositoryImpl(ResidentApiService()));
       final resident = await residentUseCase.getProfile(token);
-      if (resident == null) return;
+      if (resident == null) {
+        print('❌ No resident profile found');
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Resident not found';
+        });
+        return;
+      }
+      print('✅ Resident loaded: ID=${resident.id}, username=${resident.username}');
+      print('⚠️  IMPORTANTE: Si ves ID=1 pero iniciaste sesión con otro usuario,');
+      print('    el problema está en el BACKEND. El endpoint /residents/me/profile');
+      print('    debe usar el token de Auth0 para identificar al residente correcto.');
 
       final residentApiService = ResidentApiService();
       final subscriptionsData = await residentApiService.getSubscriptionsByResidentId(token, resident.id);
+      print('✅ Subscriptions loaded: ${subscriptionsData.length}');
 
-      // Get events for all deviceIds
+      for (var i = 0; i < subscriptionsData.length; i++) {
+        print('   Subscription $i: ${subscriptionsData[i]}');
+        print('      deviceId=${subscriptionsData[i]['deviceId']}, sensorId=${subscriptionsData[i]['sensorId']}, waterTankSize=${subscriptionsData[i]['waterTankSize']}');
+      }
+
+      // Get events for all deviceIds/sensorIds
       final deviceApiService = DeviceApiService();
       List<Event> allEvents = [];
       for (final sub in subscriptionsData) {
-        final deviceId = sub['deviceId'];
-        if (deviceId != null) {
+        // Try sensorId first, then deviceId for backward compatibility
+        final sensorId = sub['sensorId'] ?? sub['deviceId'];
+        if (sensorId != null) {
           try {
-            final events = await deviceApiService.getEventsByDeviceId(token, deviceId);
+            print('🔍 Fetching events for sensorId/deviceId: $sensorId');
+            final events = await deviceApiService.getEventsByDeviceId(token, sensorId);
+            print('   ✅ Found ${events.length} events for sensorId/deviceId $sensorId');
+
+            // Show first few events
+            for (var i = 0; i < events.length && i < 3; i++) {
+              print('      Event $i: qualityValue="${events[i].qualityValue}", levelValue="${events[i].levelValue}"');
+            }
+
             allEvents.addAll(events);
           } catch (e) {
-            print('Error fetching events for deviceId $deviceId: $e');
+            print('❌ Error fetching events for sensorId/deviceId $sensorId: $e');
           }
+        } else {
+          print('⚠️  Subscription without sensorId or deviceId: $sub');
         }
       }
 
+      print('✅ Total events loaded: ${allEvents.length}');
+
+      // Calculate dashboard data
+      _calculateDashboardData(allEvents, subscriptionsData);
+
       setState(() {
         subscriptions = subscriptionsData;
-        // Save the events in the state to use them in the builder
         _allDashboardEvents = allEvents;
+        _isLoading = false;
       });
+      print('✅ State updated with ${subscriptions.length} subscriptions and ${_allDashboardEvents.length} events');
     } catch (e) {
-      // Handle error silently or log it
-      print('Error loading subscriptions: $e');
+      print('❌ Error loading subscriptions: $e');
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString();
+      });
     }
+  }
+
+  /// Calculate dashboard data from events and subscriptions
+  void _calculateDashboardData(List<Event> events, List<Map<String, dynamic>> subs) {
+    final loc = AppLocalizations.of(context)!;
+
+    print('🔍 DASHBOARD CALCULATION:');
+    print('   Total events: ${events.length}');
+    print('   Total subscriptions: ${subs.length}');
+
+    // Mapping: deviceId -> most recent event
+    final latestEventsByTank = getLatestEventsByTank(events);
+    print('   Latest events by tank:');
+    latestEventsByTank.forEach((k, v) => print('     Tank $k: status=${v.qualityValue}, level=${v.levelValue}'));
+
+    // For each tank (subscription), find its most recent event or set Without Water
+    List<double> percentages = [];
+    List<String> statuses = [];
+    tanks = subs.asMap().entries.map((entry) {
+      final index = entry.key;
+      final subscription = entry.value;
+      final tankNumber = index + 1;
+      final waterTankSize = (subscription['waterTankSize'] as num).toInt();
+      // Try sensorId first, then deviceId for backward compatibility
+      final sensorId = (subscription['sensorId'] ?? subscription['deviceId']).toString();
+      final event = latestEventsByTank[sensorId];
+
+      String status;
+      if (event != null) {
+        status = event.qualityValue;
+        final percent = double.tryParse(event.levelValue) ?? 0.0;
+        print('   📊 Tank $tankNumber (sensorId: $sensorId): status="$status", level="${event.levelValue}" -> $percent%');
+        percentages.add(percent);
+      } else {
+        status = loc.withoutWater;
+        print('   ⚠️  Tank $tankNumber (sensorId: $sensorId): NO EVENT FOUND');
+      }
+      statuses.add(status);
+      return {
+        'reading': WaterReading(
+          time: '',
+          quantity: '${waterTankSize}L',
+          type: '${loc.tank} $tankNumber',
+        ),
+        'deviceId': sensorId,  // Keep the key as 'deviceId' for compatibility with UI
+      };
+    }).toList();
+
+    _avgPercentage = average(percentages);
+    print('   📈 Average percentage: $_avgPercentage%');
+    print('   📋 Percentages: $percentages');
+    print('   📋 Statuses: $statuses');
+
+    _tanksWithoutWater = statuses.where((s) => s == loc.withoutWater).length;
+    final realStatuses = statuses.where((s) => s != loc.withoutWater).toList();
+    _worstStatus = realStatuses.isNotEmpty
+        ? getWorstStatus(realStatuses, loc)
+        : loc.withoutWater;
+    _phLevel = getPhFromStatus(context, _worstStatus);
+    _waterQuantity = subs.length;
+
+    print('   ⭐ Final dashboard data:');
+    print('      - Avg percentage: $_avgPercentage%');
+    print('      - Worst status: $_worstStatus');
+    print('      - pH level: $_phLevel');
+    print('      - Water quantity: $_waterQuantity');
+    print('      - Tanks without water: $_tanksWithoutWater');
   }
 }

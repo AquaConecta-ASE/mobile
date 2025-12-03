@@ -32,6 +32,17 @@ class SignInEvent extends LoginEvent {
   List<Object?> get props => [credentials];
 }
 
+/// Event to perform user login via Auth0 (external provider).
+///
+/// This event triggers the interactive Auth0 flow (PKCE). No credentials
+/// are required because Auth0 handles the login UI.
+class SignInWithAuth0Event extends LoginEvent {
+  const SignInWithAuth0Event();
+
+  @override
+  List<Object?> get props => [];
+}
+
 /// Event to perform user logout.
 ///
 /// This event is dispatched when the user logs out of the application.
@@ -50,4 +61,4 @@ class CheckAuthStatusEvent extends LoginEvent {
 
   @override
   List<Object?> get props => [];
-} 
+}

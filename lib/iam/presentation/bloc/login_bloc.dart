@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:mobile_iot/iam/application/sign_in_use_case.dart';
 import 'package:mobile_iot/shared/helpers/secure_storage_service.dart';
+import 'package:mobile_iot/iam/infrastructure/service/auth0_service.dart';
 
 import 'login_event.dart';
 import 'login_state.dart';
@@ -21,15 +22,19 @@ import 'login_state.dart';
 class LoginBloc extends Bloc<LoginEvent, LoginState> {
   final SignInUseCase _signInUseCase;
   final SecureStorageService _secureStorage;
+  final Auth0Service? _auth0Service;
 
   LoginBloc({
     required SignInUseCase signInUseCase,
     required SecureStorageService secureStorage,
+    Auth0Service? auth0Service,
   })  : _signInUseCase = signInUseCase,
         _secureStorage = secureStorage,
+        _auth0Service = auth0Service,
         super(AuthInitialState()) {
     // Register event handlers
     on<SignInEvent>(_onLogin);
+    on<SignInWithAuth0Event>(_onLoginWithAuth0);
     on<LogoutEvent>(_onLogout);
     on<CheckAuthStatusEvent>(_onCheckAuthStatus);
   }
@@ -109,4 +114,38 @@ class LoginBloc extends Bloc<LoginEvent, LoginState> {
       emit(AuthErrorState('Error checking authentication status: ${e.toString()}'));
     }
   }
-} 
+
+  /// Handles user login with Auth0.
+  ///
+  /// This method performs the login process using Auth0:
+  /// 1. Emits loading state
+  /// 2. Executes Auth0 sign-in
+  /// 3. Stores token if successful and emits success state
+  /// 4. Emits error state if login fails or is cancelled
+  ///
+  /// Parameters:
+  /// - [event]: The Auth0 login event
+  /// - [emit]: The state emitter
+  Future<void> _onLoginWithAuth0(
+    SignInWithAuth0Event event,
+    Emitter<LoginState> emit,
+  ) async {
+    if (_auth0Service == null) {
+      emit(AuthErrorState('Auth0 is not configured.'));
+      return;
+    }
+
+    emit(AuthLoadingState());
+    try {
+      final token = await _auth0Service!.signIn();
+      if (token != null) {
+        await _secureStorage.saveToken(token);
+        emit(AuthSuccessState(token: token));
+      } else {
+        emit(AuthErrorState('Auth0 login failed or was cancelled.'));
+      }
+    } catch (e) {
+      emit(AuthErrorState('Auth0 authentication error: ${e.toString()}'));
+    }
+  }
+}

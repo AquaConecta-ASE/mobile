@@ -1,29 +1,48 @@
-/// Utility functions for formatting percentage values in the analytics module.
-/// 
-/// This file contains helper functions for formatting percentage values
-/// with specific display rules for different parts of the application.
-/// 
-/// The functions ensure consistent formatting across the analytics module
-/// and provide appropriate display formats for different contexts.
-
-/// Formats the percentage for dashboard display.
-/// 
-/// This function formats the water level percentage for display in the dashboard.
-/// When the percentage is 100%, it shows "100%" without decimals.
-/// For other values, it shows 2 decimal places.
-/// 
-/// Parameters:
-/// - [percentage]: The percentage value to format
-/// 
-/// Returns a formatted string representation of the percentage
-/// 
+/// Formats a percentage value for display in the dashboard
+///
+/// This function takes a raw percentage value and formats it
+/// for consistent display across the dashboard UI.
+///
 /// Examples:
-/// - 100.0 → "100%"
-/// - 85.67 → "85.67%"
-/// - 99.99 → "99.99%"
+/// - 0.0 -> "0%"
+/// - 45.5 -> "45.5%"
+/// - 100.0 -> "100%"
+/// - 33.333 -> "33.3%"
+///
+/// Parameters:
+/// - percentage: The percentage value to format (0-100 range)
+///
+/// Returns a formatted string with the percentage symbol
 String formatDashboardPercentage(double percentage) {
-  if (percentage >= 100.0) {
-    return '100%';
+  // Handle edge cases
+  if (percentage.isNaN || percentage.isInfinite) {
+    return "0%";
   }
-  return '${percentage.toStringAsFixed(2)}%';
-} 
+
+  // Round to 1 decimal place if needed
+  if (percentage % 1 == 0) {
+    // Whole number, no decimal needed
+    return "${percentage.toInt()}%";
+  } else {
+    // Has decimal, show 1 decimal place
+    return "${percentage.toStringAsFixed(1)}%";
+  }
+}
+
+/// Formats a percentage value for display in reports or detailed views
+///
+/// Similar to formatDashboardPercentage but may include additional formatting
+/// options for different contexts.
+///
+/// Parameters:
+/// - percentage: The percentage value to format (0-100 range)
+///
+/// Returns a formatted string with the percentage symbol
+String formatReportPercentage(double percentage) {
+  if (percentage.isNaN || percentage.isInfinite) {
+    return "0.0%";
+  }
+
+  return "${percentage.toStringAsFixed(1)}%";
+}
+

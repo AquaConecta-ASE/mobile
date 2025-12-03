@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:mobile_iot/monitoring/presentation/tank_events_screen.dart';
@@ -29,6 +28,8 @@ import 'package:mobile_iot/monitoring/presentation/bloc/tank_events/tank_events_
 import 'package:mobile_iot/monitoring/application/device_use_case.dart';
 import 'package:mobile_iot/monitoring/infrastructure/repositories/device_repository_impl.dart';
 import 'package:mobile_iot/monitoring/infrastructure/service/device_api_service.dart';
+import 'package:mobile_iot/iam/infrastructure/service/auth0_service.dart';
+import 'package:mobile_iot/iam/presentation/auth0_test_screen.dart';
 
 /// This file initializes the Flutter app, sets up localization, theme, and routing.
 /// It defines the [AquaConectaApp] widget, which manages the app's locale, theme,
@@ -65,6 +66,15 @@ class AquaConectaAppState extends State<AquaConectaApp> {
   Locale? _locale;
 
   static AquaConectaAppState? _instance;
+
+  // Auth0 configuration
+  static const String _auth0ClientId = 'd0hyIT6tlG7jKdMlS3y73X0gGrfqO0Vm';
+  static const String _auth0Domain = 'dev-c18xi4y5iccg4xkd.us.auth0.com';
+  static const String _auth0RedirectUri = 'com.example.mobileiot://login-callback';
+  // IMPORTANTE: Para pruebas locales usa http://10.0.2.2:8082/api/mobile (10.0.2.2 = localhost en emulador Android)
+  // Para dispositivo físico usa la IP local de tu PC, ej: http://192.168.1.X:8082/api/mobile
+  // Para producción usa: https://aquaconecta-gch4brewcpb5ewhc.centralus-01.azurewebsites.net/api/mobile
+  static const String? _auth0Audience = 'https://aquaconecta-api'; //
 
   @override
   void initState() {
@@ -267,6 +277,12 @@ class AquaConectaAppState extends State<AquaConectaApp> {
           create: (_) => LoginBloc(
             signInUseCase: SignInUseCase(AuthRepositoryImpl(AuthApiService())),
             secureStorage: SecureStorageService(),
+            auth0Service: Auth0Service(
+              clientId: _auth0ClientId,
+              domain: _auth0Domain,
+              redirectUri: _auth0RedirectUri,
+              audience: _auth0Audience,
+            ),
           ),
           child: const LoginScreen(),
         ),
@@ -291,6 +307,7 @@ class AquaConectaAppState extends State<AquaConectaApp> {
         ),
         '/request-history': (context) => const WaterSupplyRequestScreen(),
         '/create-report': (context) => const ReportCreationScreen(),
+        '/auth0-test': (context) => const Auth0TestScreen(),
       },
       
       // Default route when a route is not found
@@ -300,6 +317,12 @@ class AquaConectaAppState extends State<AquaConectaApp> {
             create: (_) => LoginBloc(
               signInUseCase: SignInUseCase(AuthRepositoryImpl(AuthApiService())),
               secureStorage: SecureStorageService(),
+              auth0Service: Auth0Service(
+                clientId: _auth0ClientId,
+                domain: _auth0Domain,
+                redirectUri: _auth0RedirectUri,
+                audience: _auth0Audience,
+              ),
             ),
             child: const LoginScreen(),
           ),

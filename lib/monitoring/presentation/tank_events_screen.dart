@@ -337,8 +337,8 @@ class _TankEventsScreenState extends State<TankEventsScreen> {
           Align(
             alignment: Alignment.centerLeft,
             child: AppStatusBadge(
-              text: getEventStatusColor(context, status),
-              backgroundColor: getReportStatusColor(status),
+              text: status,
+              backgroundColor: getReportStatusBackgroundColor(status),
               textColor: getReportStatusTextColor(status),
             ),
           ),
@@ -401,7 +401,7 @@ class _TankEventsScreenState extends State<TankEventsScreen> {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: isEventWithoutWater ? Colors.grey.shade200 : getReportStatusColor(status),
+                  color: isEventWithoutWater ? Colors.grey.shade200 : getReportStatusBackgroundColor(status),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Icon(
@@ -452,7 +452,7 @@ class _TankEventsScreenState extends State<TankEventsScreen> {
           const SizedBox(height: 12),
           _buildDetailItem(AppLocalizations.of(context)!.waterQuality, getLocalizedWaterStatus(context, event.qualityValue)),
           if (!isEventWithoutWater)
-            _buildDetailItem(AppLocalizations.of(context)!.status, getEventStatusColor(context, status)),
+            _buildDetailItem(AppLocalizations.of(context)!.status, status),
           const SizedBox(height: 24),
           
           // Actions section

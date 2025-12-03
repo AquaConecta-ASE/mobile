@@ -44,6 +44,7 @@ dependencies:
   envied: ^1.1.1
   flutter_bloc: ^8.1.4           # BLoC pattern
   equatable: ^2.0.5              # Value equality
+  flutter_appauth: ^11.0.0        # OAuth2 / OIDC (Auth0 integration) - actualizar a versión más reciente que incluya namespace
 
 dev_dependencies:
   flutter_test:

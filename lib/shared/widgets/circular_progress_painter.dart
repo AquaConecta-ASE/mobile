@@ -1,58 +1,71 @@
-/// A reusable custom painter for circular progress indicators in the app.
-///
-/// This file defines the [CircularProgressPainter] class, which is used to draw
-/// circular progress indicators with customizable colors and stroke width.
 import 'package:flutter/material.dart';
-import 'dart:math' as math;
+import 'dart:math';
 
-/// A reusable custom painter for circular progress indicators.
+/// A custom painter that draws a circular progress indicator
+///
+/// This painter creates a circular arc to represent progress,
+/// with customizable colors, stroke width, and progress value.
 class CircularProgressPainter extends CustomPainter {
+  /// The progress value from 0.0 to 1.0
   final double progress;
+
+  /// The width of the circular stroke
   final double strokeWidth;
+
+  /// The background color of the circle
   final Color backgroundColor;
+
+  /// The color of the progress arc
   final Color progressColor;
 
+  /// Creates a circular progress painter
+  ///
+  /// Parameters:
+  /// - [progress]: Value from 0.0 to 1.0 representing completion percentage
+  /// - [strokeWidth]: Width of the circular stroke (default: 10.0)
+  /// - [backgroundColor]: Color of the background circle (default: gray)
+  /// - [progressColor]: Color of the progress arc (default: blue)
   CircularProgressPainter({
     required this.progress,
-    required this.strokeWidth,
-    required this.backgroundColor,
-    required this.progressColor,
+    this.strokeWidth = 10.0,
+    this.backgroundColor = Colors.grey,
+    this.progressColor = Colors.blue,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = (size.width - strokeWidth) / 2;
+    final radius = min(size.width / 2, size.height / 2) - strokeWidth / 2;
 
-    // Background circle
+    // Draw background circle
     final backgroundPaint = Paint()
       ..color = backgroundColor
+      ..strokeWidth = strokeWidth
       ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth;
+      ..strokeCap = StrokeCap.round;
 
     canvas.drawCircle(center, radius, backgroundPaint);
 
-    // Progress arc
+    // Draw progress arc
     final progressPaint = Paint()
       ..color = progressColor
-      ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
+      ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
 
-    canvas.drawArc(
-      Rect.fromCircle(center: center, radius: radius),
-      -math.pi / 2, // Start from top
-      2 * math.pi * progress, // Progress arc
-      false,
-      progressPaint,
-    );
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    const startAngle = -pi / 2; // Start from top
+    final sweepAngle = 2 * pi * progress; // Progress in radians
+
+    canvas.drawArc(rect, startAngle, sweepAngle, false, progressPaint);
   }
 
   @override
   bool shouldRepaint(CircularProgressPainter oldDelegate) {
     return oldDelegate.progress != progress ||
-           oldDelegate.strokeWidth != strokeWidth ||
-           oldDelegate.backgroundColor != backgroundColor ||
-           oldDelegate.progressColor != progressColor;
+        oldDelegate.strokeWidth != strokeWidth ||
+        oldDelegate.backgroundColor != backgroundColor ||
+        oldDelegate.progressColor != progressColor;
   }
-} 
+}
+
